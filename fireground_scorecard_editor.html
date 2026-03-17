@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fireground Scorecard Editor</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg-secondary: #f5f5f4;
+    --bg-info: #e6f1fb;
+    --border: rgba(0,0,0,0.12);
+    --border-md: rgba(0,0,0,0.22);
+    --text: #1a1a18;
+    --text-secondary: #5f5e5a;
+    --text-info: #185fa5;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --font: system-ui, -apple-system, sans-serif;
+    --font-mono: ui-monospace, 'Cascadia Code', monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c;
+      --bg-secondary: #2a2a28;
+      --bg-info: #0c447c22;
+      --border: rgba(255,255,255,0.12);
+      --border-md: rgba(255,255,255,0.22);
+      --text: #f0efe8;
+      --text-secondary: #a8a79f;
+      --text-info: #85b7eb;
+    }
+  }
+
+  body {
+    font-family: var(--font);
+    font-size: 14px;
+    color: var(--text);
+    background: var(--bg-secondary);
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  .page-wrap { max-width: 900px; margin: 0 auto; }
+
+  .page-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .page-title { font-size: 18px; font-weight: 500; flex: 1; }
+
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .btn {
+    padding: 7px 16px;
+    font-size: 13px;
+    font-family: var(--font);
+    background: var(--bg);
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    color: var(--text);
+    transition: background .15s;
+  }
+  .btn:hover { background: var(--bg-secondary); }
+
+  .btn-primary {
+    background: var(--bg-info);
+    border-color: var(--text-info);
+    color: var(--text-info);
+  }
+  .btn-primary:hover { opacity: 0.85; }
+
+  .btn-success {
+    background: #eaf3de;
+    border-color: #3b6d11;
+    color: #27500a;
+  }
+
+  .section-card {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    cursor: pointer;
+    user-select: none;
+    border-bottom: 0.5px solid transparent;
+    transition: background .15s;
+  }
+  .section-header:hover { background: var(--bg-secondary); }
+  .section-header.open { border-bottom-color: var(--border); }
+
+  .chevron {
+    font-size: 10px;
+    color: var(--text-secondary);
+    transition: transform .2s;
+    display: inline-block;
+    width: 12px;
+  }
+  .chevron.open { transform: rotate(90deg); }
+
+  .section-key {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    background: var(--bg-info);
+    color: var(--text-info);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+
+  .section-label { font-size: 14px; font-weight: 500; flex: 1; }
+
+  .count-pill {
+    background: var(--bg-secondary);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    font-size: 11px;
+    padding: 2px 8px;
+    color: var(--text-secondary);
+  }
+
+  .section-body { display: none; padding: 14px 16px 16px; }
+  .section-body.open { display: block; }
+
+  .field-group { margin-bottom: 12px; }
+  .field-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-bottom: 5px;
+  }
+
+  .section-desc-input {
+    width: 100%;
+    background: var(--bg-secondary);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    font-family: var(--font);
+    font-size: 13px;
+    color: var(--text);
+    padding: 8px 10px;
+    resize: vertical;
+    min-height: 50px;
+    line-height: 1.5;
+  }
+  .section-desc-input:focus { outline: none; border-color: var(--text-info); }
+
+  .criteria-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+
+  .criteria-table th {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-align: left;
+    padding: 6px 8px 8px;
+    border-bottom: 0.5px solid var(--border);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+
+  .criteria-table td {
+    padding: 8px;
+    vertical-align: top;
+    border-bottom: 0.5px solid var(--border);
+    font-size: 13px;
+  }
+  .criteria-table tr:last-child td { border-bottom: none; }
+
+  .crit-key {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    word-break: break-all;
+  }
+
+  .text-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid transparent;
+    font-family: var(--font);
+    font-size: 13px;
+    color: var(--text);
+    padding: 2px 0;
+    transition: border-color .15s;
+  }
+  .text-input:focus { outline: none; border-bottom-color: var(--text-info); }
+
+  .textarea-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid transparent;
+    font-family: var(--font);
+    font-size: 12px;
+    color: var(--text-secondary);
+    resize: vertical;
+    min-height: 44px;
+    line-height: 1.55;
+    padding: 2px 0;
+    transition: border-color .15s;
+  }
+  .textarea-input:focus { outline: none; border-bottom-color: var(--text-info); color: var(--text); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: #27500a;
+    color: #eaf3de;
+    padding: 10px 20px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0;
+    transition: transform .3s, opacity .3s;
+    pointer-events: none;
+    z-index: 9999;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Output modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--bg);
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-lg);
+    width: min(720px, 95vw);
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .modal-header {
+    padding: 14px 16px;
+    border-bottom: 0.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .modal-title { font-size: 15px; font-weight: 500; flex: 1; }
+
+  .modal-body { flex: 1; overflow: auto; padding: 16px; }
+
+  .output-area {
+    width: 100%;
+    min-height: 300px;
+    background: var(--bg-secondary);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text);
+    padding: 12px;
+    resize: vertical;
+    line-height: 1.6;
+  }
+
+  .modal-footer {
+    padding: 12px 16px;
+    border-top: 0.5px solid var(--border);
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+</style>
+</head>
+<body>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Fireground scorecard — section editor</div>
+      <div style="font-size:12px;color:var(--text-secondary);margin-top:3px">Edit section descriptions and criterion labels/descriptions, then export updated definitions.</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn" onclick="expandAll()">Expand all</button>
+      <button class="btn" onclick="collapseAll()">Collapse all</button>
+      <button class="btn btn-primary" onclick="openExport()">Export definitions</button>
+    </div>
+  </div>
+
+  <div id="sections-container"></div>
+</div>
+
+<div class="toast" id="toast">Copied to clipboard</div>
+
+<div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Updated scorecard definitions</span>
+      <button class="btn" onclick="closeModal()">Close</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;line-height:1.5;">Copy this text and paste it into Claude with a message like: <em>"Update the function prompt with these new definitions."</em></p>
+      <textarea class="output-area" id="output-area" readonly></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-success" onclick="copyOutput()">Copy to clipboard</button>
+      <button class="btn" onclick="closeModal()">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SCHEMA = {
+  initial_size_up:{
+    label:"Initial size-up",
+    description:"Criteria evaluated from the first-arriving officer's on-scene radio report. Covers command establishment, building description, fire/smoke conditions, strategy declaration, 360-degree survey, and alpha-side identification.",
+    criteria:{
+      command_established_and_named:{label:"Command established and named",description:"IC announced a command name on the radio (e.g. 'Oak Street Command')."},
+      building_description_reported:{label:"Building description reported",description:"Type, size, occupancy, and construction reported on arrival."},
+      fire_smoke_conditions_reported:{label:"Fire/smoke conditions reported",description:"Location, extent, and visible fire/smoke conditions stated."},
+      strategy_declared:{label:"Strategy declared",description:"Offensive, defensive, or transitional strategy announced."},
+      survey_360_completed_or_reason_noted:{label:"360 survey completed or reason noted",description:"360 walk-around completed, or IC stated why it was not possible."},
+      alpha_side_declared:{label:"Alpha side declared",description:"IC identified and announced the alpha (front) side of the structure."}
+    }
+  },
+  entry_report:{
+    label:"Entry report",
+    description:"Actions and conditions reported by the crew making initial entry. Covers entry location, interior heat and smoke conditions, and two-in/two-out confirmation.",
+    criteria:{
+      entry_location_reported:{label:"Entry location reported",description:"Crew announced the door/location used to enter the structure."},
+      heat_conditions_evaluated:{label:"Heat conditions evaluated",description:"Interior heat level reported (e.g. high heat, manageable heat)."},
+      smoke_visibility_described:{label:"Smoke visibility described",description:"Smoke depth and visibility conditions inside reported."},
+      two_in_two_out_confirmed:{label:"Two-in/two-out confirmed",description:"Entry crew confirmed minimum staffing rule before interior entry."}
+    }
+  },
+  benchmarks:{
+    label:"Benchmarks",
+    description:"Key operational milestones that should be announced over the radio as they are achieved. Includes safety team positioning, water supply, fire attack, search completion, knockdown, control, utilities, and decon.",
+    criteria:{
+      outside_team_established:{label:"Outside team established",description:"A crew was designated and confirmed as the outside/exterior team."},
+      water_supply_established:{label:"Water supply established",description:"Engine officer announced water supply secured (hydrant or tender)."},
+      fire_attack_initiated:{label:"Fire attack initiated",description:"Attack line reported in service / water flowing on the fire."},
+      backup_team_established:{label:"Backup team established",description:"A backup (RIT-support) line crew was designated and in position."},
+      ric_established:{label:"RIC established",description:"Rapid Intervention Crew designated and confirmed ready."},
+      safety_officer_assigned:{label:"Safety officer assigned",description:"A safety officer was identified and acknowledged on the radio."},
+      primary_search_complete_announced:{label:"Primary search complete announced",description:"Division/group reported primary search complete over radio."},
+      fire_knocked_down_announced:{label:"Fire knocked down announced",description:"Attack crew or division announced fire knocked down."},
+      fire_under_control_announced:{label:"Fire under control announced",description:"IC or division announced fire under control."},
+      utility_control_completed:{label:"Utility control completed",description:"Gas/electric utilities confirmed shut off and reported."},
+      decon_line_established:{label:"Decon line established",description:"Decontamination corridor established for exiting crews."}
+    }
+  },
+  company_assignments:{
+    label:"Company assignments",
+    description:"Verification that key apparatus and crew roles were formally assigned and acknowledged over the radio.",
+    criteria:{
+      fire_attack_assignment_acknowledged:{label:"Fire attack assignment acknowledged",description:"Attack company confirmed their assignment on the radio."},
+      backup_assignment_acknowledged:{label:"Backup assignment acknowledged",description:"Backup company confirmed their assignment on the radio."},
+      inside_truck_assigned:{label:"Inside truck assigned",description:"Truck/ladder company assigned to interior operations."},
+      outside_truck_assigned:{label:"Outside truck assigned",description:"Truck/ladder company assigned to exterior/aerial operations."},
+      inside_division_supervisor_assigned:{label:"Inside division supervisor assigned",description:"A supervisor was assigned to the interior division/group."},
+      outside_division_supervisor_assigned:{label:"Outside division supervisor assigned",description:"A supervisor was assigned to the exterior division/group."}
+    }
+  },
+  communications:{
+    label:"Communications",
+    description:"Radio communication compliance including the initial radio report structure, CAN reports from working crews, and proper use of priority and emergency traffic designations.",
+    criteria:{
+      initial_radio_report_given:{label:"Initial radio report given",description:"First-arriving officer delivered a structured on-scene radio report."},
+      can_reports_provided:{label:"CAN reports provided",description:"Conditions/Actions/Needs reports given when requested by command."},
+      priority_traffic_declared_when_needed:{label:"Priority traffic declared when needed",description:"Priority traffic used appropriately to clear the radio channel."},
+      emergency_traffic_declared_when_needed:{label:"Emergency traffic declared when needed",description:"Emergency traffic declared when a life-safety emergency required it."}
+    }
+  },
+  emergency_procedures:{
+    label:"Emergency procedures",
+    description:"Use of emergency radio and operational protocols when conditions warranted. Scored N/A when the situation did not require activation.",
+    criteria:{
+      mayday_handled_when_needed:{label:"Mayday handled when needed",description:"Mayday declared and handled per protocol if a firefighter was in distress."},
+      tactical_withdrawal_used_when_needed:{label:"Tactical withdrawal used when needed",description:"Tactical withdrawal ordered when deteriorating conditions required it."},
+      emergency_vacate_used_when_needed:{label:"Emergency vacate used when needed",description:"Emergency vacate/evacuation signal used when structural failure was imminent."},
+      par_conducted:{label:"PAR conducted",description:"Personnel accountability report completed following a significant event."}
+    }
+  },
+  strategy_management:{
+    label:"Strategy management",
+    description:"Evaluation of whether strategy transitions were communicated and whether risk assessment language was used to justify strategic decisions.",
+    criteria:{
+      strategy_change_announced_when_needed:{label:"Strategy change announced when needed",description:"Any change from offensive to defensive (or reverse) announced on radio."},
+      risk_assessment_conducted:{label:"Risk assessment conducted",description:"IC verbalized a risk-benefit assessment to support strategy decisions."}
+    }
+  },
+  command_transfer:{
+    label:"Command transfer",
+    description:"Evaluation of formal command transfers between officers, including company-to-company officer and company officer-to-chief officer transfers.",
+    criteria:{
+      transfer_to_company_officer_completed_when_needed:{label:"Transfer to company officer completed",description:"Command transferred to a company officer using proper protocol when needed."},
+      transfer_to_chief_officer_completed_when_needed:{label:"Transfer to chief officer completed",description:"Command transferred to arriving chief officer using proper protocol."}
+    }
+  },
+  multiple_alarm_operations:{
+    label:"Multiple alarm operations",
+    description:"Actions required when additional alarms are requested: second alarm request, Level 2 staging designation, and staging manager assignment.",
+    criteria:{
+      second_alarm_requested_when_needed:{label:"Second alarm requested when needed",description:"Second alarm requested when resource needs exceeded first alarm assignment."},
+      level_2_staging_designated_when_needed:{label:"Level 2 staging designated when needed",description:"Level 2 staging location identified and broadcast on radio."},
+      staging_manager_assigned_when_needed:{label:"Staging manager assigned when needed",description:"A staging manager was assigned and confirmed when Level 2 staging was activated."}
+    }
+  },
+  safety_compliance:{
+    label:"Safety compliance",
+    description:"Adherence to key fireground safety requirements including two-in/two-out rule maintenance and coordinated ventilation-controlled fire attack practices.",
+    criteria:{
+      two_in_two_out_followed:{label:"Two-in/two-out followed",description:"Two-in/two-out rule maintained throughout the incident."},
+      ventilation_controlled_fire_management_considered:{label:"Ventilation-controlled fire management considered",description:"Ventilation timing coordinated with fire attack rather than conducted independently."}
+    }
+  },
+  ims_implementation:{
+    label:"IMS implementation",
+    description:"Evaluation of Incident Management System structure: command hierarchy maintenance, division/group assignments, and personnel accountability tracking.",
+    criteria:{
+      command_structure_maintained:{label:"Command structure maintained",description:"A clear command hierarchy was established and maintained throughout."},
+      divisions_or_groups_assigned:{label:"Divisions/groups assigned",description:"Formal IMS divisions or groups were designated and supervised."},
+      accountability_maintained:{label:"Accountability maintained",description:"Personnel accountability system was actively used and referenced."}
+    }
+  },
+  post_fire:{
+    label:"Post-fire",
+    description:"Actions required after fire control is achieved, including gross decontamination for exiting crews, rehabilitation group establishment, and tactical worksheet documentation.",
+    criteria:{
+      post_fire_decon_performed:{label:"Post-fire decon performed",description:"Gross decon performed on crews exiting the hot zone after knockdown."},
+      rehab_established_and_used:{label:"Rehab established and used",description:"Rehabilitation group established and personnel cycled through rehab."},
+      tactical_worksheet_used:{label:"Tactical worksheet used",description:"Tactical/command worksheet used and referenced during the incident."}
+    }
+  }
+};
+
+let state = JSON.parse(JSON.stringify(SCHEMA));
+
+function esc(str){ return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function render(){
+  const container = document.getElementById('sections-container');
+  container.innerHTML = '';
+  Object.entries(state).forEach(([sectionKey, section]) => {
+    const count = Object.keys(section.criteria).length;
+    const card = document.createElement('div');
+    card.className = 'section-card';
+
+    let rows = '';
+    Object.entries(section.criteria).forEach(([critKey, crit]) => {
+      rows += `<tr>
+        <td><span class="crit-key">${critKey}</span></td>
+        <td><input class="text-input" value="${esc(crit.label)}" data-section="${sectionKey}" data-crit="${critKey}" data-field="label" /></td>
+        <td><textarea class="textarea-input" rows="2" data-section="${sectionKey}" data-crit="${critKey}" data-field="desc">${esc(crit.description)}</textarea></td>
+      </tr>`;
+    });
+
+    card.innerHTML = `
+      <div class="section-header" data-key="${sectionKey}">
+        <span class="chevron" id="chev-${sectionKey}">▶</span>
+        <span class="section-key">${sectionKey}</span>
+        <span class="section-label">${esc(section.label)}</span>
+        <span class="count-pill">${count} criteria</span>
+      </div>
+      <div class="section-body" id="body-${sectionKey}">
+        <div class="field-group">
+          <div class="field-label">Section description</div>
+          <textarea class="section-desc-input" rows="2" data-section="${sectionKey}" data-field="section-desc">${esc(section.description)}</textarea>
+        </div>
+        <div class="field-label" style="margin-bottom:8px">Criteria</div>
+        <table class="criteria-table">
+          <thead>
+            <tr>
+              <th style="width:200px">JSON key</th>
+              <th style="width:210px">Display label</th>
+              <th>Scoring description</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+    container.appendChild(card);
+  });
+
+  container.addEventListener('click', e => {
+    const header = e.target.closest('.section-header');
+    if(header){
+      const key = header.dataset.key;
+      document.getElementById(`body-${key}`).classList.toggle('open');
+      document.getElementById(`chev-${key}`).classList.toggle('open');
+      header.classList.toggle('open');
+    }
+  });
+
+  container.addEventListener('change', e => {
+    const el = e.target;
+    const section = el.dataset.section;
+    const field = el.dataset.field;
+    if(!section) return;
+    if(field === 'section-desc'){
+      state[section].description = el.value;
+    } else {
+      const crit = el.dataset.crit;
+      if(field === 'label') state[section].criteria[crit].label = el.value;
+      if(field === 'desc') state[section].criteria[crit].description = el.value;
+    }
+  });
+}
+
+function expandAll(){
+  document.querySelectorAll('.section-body').forEach(b => b.classList.add('open'));
+  document.querySelectorAll('.chevron').forEach(c => c.classList.add('open'));
+  document.querySelectorAll('.section-header').forEach(h => h.classList.add('open'));
+}
+
+function collapseAll(){
+  document.querySelectorAll('.section-body').forEach(b => b.classList.remove('open'));
+  document.querySelectorAll('.chevron').forEach(c => c.classList.remove('open'));
+  document.querySelectorAll('.section-header').forEach(h => h.classList.remove('open'));
+}
+
+function buildOutput(){
+  const lines = ['=== UPDATED SCORECARD SECTION DEFINITIONS ===', ''];
+  Object.entries(state).forEach(([sk, section]) => {
+    lines.push(`SECTION: ${sk}`);
+    lines.push(`  Label: ${section.label}`);
+    lines.push(`  Description: ${section.description}`);
+    lines.push('  Criteria:');
+    Object.entries(section.criteria).forEach(([ck, crit]) => {
+      lines.push(`    [${ck}]`);
+      lines.push(`      Label: ${crit.label}`);
+      lines.push(`      Description: ${crit.description}`);
+    });
+    lines.push('');
+  });
+  return lines.join('\n');
+}
+
+function openExport(){
+  document.getElementById('output-area').value = buildOutput();
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(){
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+function handleOverlayClick(e){
+  if(e.target === document.getElementById('modal-overlay')) closeModal();
+}
+
+function copyOutput(){
+  const ta = document.getElementById('output-area');
+  navigator.clipboard.writeText(ta.value).then(() => showToast('Copied to clipboard')).catch(() => {
+    ta.select();
+    document.execCommand('copy');
+    showToast('Copied to clipboard');
+  });
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+render();
+</script>
+</body>
+</html>
